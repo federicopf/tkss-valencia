@@ -4,8 +4,8 @@ import type { User } from '@supabase/supabase-js'
 import { DateTime } from 'luxon'
 import { ArrowLeft, ArrowRight, CalendarDays, Clock3, LogIn, LogOut, MapPin, Menu, Plus, X } from 'lucide-react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router'
-import { dayKey, EVENT_ZONE, eventCategoryLabels, eventCategories, eventDays, expandEventSeries, madridDate, monthDays, seriesAsEvent, toLocalInput, toUtcIso } from './lib/calendar'
-import type { CalendarEvent, EventOccurrence, EventSeries, RecurrenceFrequency } from './lib/calendar'
+import { dayKey, dayPeriodLabels, dayPeriods, EVENT_ZONE, eventCategoryLabels, eventCategories, eventDays, expandEventSeries, madridDate, monthDays, seriesAsEvent, toLocalInput, toUtcIso } from './lib/calendar'
+import type { CalendarEvent, DayPeriod, EventOccurrence, EventSeries, RecurrenceFrequency } from './lib/calendar'
 import { supabase } from './lib/supabase'
 import './App.css'
 
@@ -22,6 +22,7 @@ type EventForm = {
   imagesText: string
   category: CalendarEvent['category']
   allDay: boolean
+  dayPeriod: DayPeriod | null
   recurrence: RecurrenceFrequency | 'none'
   recurrenceUntil: string
 }
@@ -41,11 +42,12 @@ function initialForm(day?: DateTime, event?: CalendarEvent): EventForm {
     imagesText: event.images.join('\n'),
     category: event.category,
     allDay: event.all_day,
+    dayPeriod: event.day_period ?? null,
     recurrence: event.recurrence_frequency ?? 'none',
     recurrenceUntil: event.series_until_date ?? '',
   } }
   const date = (day ?? today).toFormat('yyyy-MM-dd')
-  return { title: '', description: '', location: '', startsAt: `${date}T18:00`, endsAt: `${date}T20:00`, imagesText: '', category: 'ensayos', allDay: false, recurrence: 'none', recurrenceUntil: '' }
+  return { title: '', description: '', location: '', startsAt: `${date}T18:00`, endsAt: `${date}T20:00`, imagesText: '', category: 'ensayos', allDay: false, dayPeriod: null, recurrence: 'none', recurrenceUntil: '' }
 }
 
 function eventFormRange(form: EventForm): { starts_at: string; ends_at: string } | null {
@@ -138,12 +140,12 @@ function CalendarSection({ user, refreshKey, onNew, onEdit, home = false }: Cale
     const rangeEnd = month.endOf('month').endOf('week')
     const start = rangeStart.toUTC().toISO()
     const end = rangeEnd.plus({ days: 1 }).startOf('day').toUTC().toISO()
-    const columns = 'id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day'
+    const columns = 'id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day,day_period'
     const startDate = rangeStart.toFormat('yyyy-MM-dd')
     const endDate = rangeEnd.toFormat('yyyy-MM-dd')
     const [singleResult, seriesResult, exceptionResult] = await Promise.all([
       supabase.from('events').select(columns).eq('repeat_weekly', false).lt('starts_at', end).gte('ends_at', start).order('starts_at', { ascending: true }),
-      supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,until_date,created_by,created_at,updated_at').lte('starts_on', endDate).or(`until_date.is.null,until_date.gte.${startDate}`),
+      supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,day_period,until_date,created_by,created_at,updated_at').lte('starts_on', endDate).or(`until_date.is.null,until_date.gte.${startDate}`),
       supabase.from('event_occurrences').select('series_id,occurrence_date,cancelled,overrides'),
     ])
     if (request !== latestRequest.current) return
@@ -193,7 +195,7 @@ function CalendarSection({ user, refreshKey, onNew, onEdit, home = false }: Cale
         {days.map((day) => { const key = dayKey(day); const dayEvents = byDay.get(key) ?? []; return <button key={key} className={`day-cell${day.month !== month.month ? ' outside' : ''}${key === selectedDay ? ' selected' : ''}${key === dayKey(today) ? ' today' : ''}`} type="button" role="gridcell" aria-selected={key === selectedDay} aria-label={`${day.setLocale('es').toFormat('d LLLL yyyy')}, ${dayEvents.length} eventos`} onClick={() => { setSelectedDay(key); if (day.month !== month.month) setMonth(day.startOf('month')) }}><span className="day-number">{day.day}</span><span className="day-events">{dayEvents.slice(0, 2).map((item) => <span className={`event-chip category-${item.category}`} key={item.id}>{item.title}</span>)}{dayEvents.length > 2 && <span className="more-events">+{dayEvents.length - 2} más</span>}</span>{dayEvents.length > 0 && <span className={`mobile-dot category-${dayEvents[0].category}`} />}</button> })}
       </div>
     </div><aside className="day-panel" aria-live="polite"><div className="panel-heading"><span>EN ESTA FECHA</span><h3>{selectedDate.setLocale('es').toFormat('d LLLL')}</h3><p>{selectedDate.setLocale('es').toFormat('cccc')}</p></div>
-      {loading ? <p className="panel-empty">Cargando eventos…</p> : loadError ? <div className="panel-empty"><p>{loadError}</p><button type="button" onClick={() => void loadEvents()}>Reintentar</button></div> : selectedEvents.length ? <div className="event-list">{selectedEvents.map((event) => <article className="event-item" key={event.id}><span className={`event-accent category-${event.category}`} /><div className="event-content"><span className="event-time">{event.all_day ? <CalendarDays size={14} /> : <Clock3 size={14} />} {event.all_day ? 'Todo el día' : `${madridDate(event.starts_at).toFormat('HH:mm')} – ${madridDate(event.ends_at).toFormat('HH:mm')}`}</span><h4><Link to={`/eventos/${event.id}`}>{event.title}</Link></h4><span className={`category-label category-${event.category}`}>{eventCategoryLabels[event.category]}</span>{event.location && <p className="event-location"><MapPin size={14} /> {event.location}</p>}{event.description && <p className="event-description">{event.description}</p>}<Link className="edit-link" to={`/eventos/${event.id}`}>Ver detalles <ArrowRight size={14} /></Link>{user && <button type="button" className="edit-link edit-control" onClick={() => onEdit(event)}>Editar</button>}</div></article>)}</div> : <div className="panel-empty"><div className="empty-icon"><CalendarDays size={25} /></div><h4>Un día por descubrir</h4><p>Todavía no hay encuentros programados para esta fecha.</p>{user && <button type="button" onClick={() => onNew(selectedDate)}>Añadir un evento →</button>}</div>}
+      {loading ? <p className="panel-empty">Cargando eventos…</p> : loadError ? <div className="panel-empty"><p>{loadError}</p><button type="button" onClick={() => void loadEvents()}>Reintentar</button></div> : selectedEvents.length ? <div className="event-list">{selectedEvents.map((event) => <article className="event-item" key={event.id}><span className={`event-accent category-${event.category}`} /><div className="event-content"><span className="event-time">{event.all_day ? <CalendarDays size={14} /> : <Clock3 size={14} />} {event.day_period ? dayPeriodLabels[event.day_period] : event.all_day ? 'Todo el día' : `${madridDate(event.starts_at).toFormat('HH:mm')} – ${madridDate(event.ends_at).toFormat('HH:mm')}`}</span><h4><Link to={`/eventos/${event.id}`}>{event.title}</Link></h4><span className={`category-label category-${event.category}`}>{eventCategoryLabels[event.category]}</span>{event.location && <p className="event-location"><MapPin size={14} /> {event.location}</p>}{event.description && <p className="event-description">{event.description}</p>}<Link className="edit-link" to={`/eventos/${event.id}`}>Ver detalles <ArrowRight size={14} /></Link>{user && <button type="button" className="edit-link edit-control" onClick={() => onEdit(event)}>Editar</button>}</div></article>)}</div> : <div className="panel-empty"><div className="empty-icon"><CalendarDays size={25} /></div><h4>Un día por descubrir</h4><p>Todavía no hay encuentros programados para esta fecha.</p>{user && <button type="button" onClick={() => onNew(selectedDate)}>Añadir un evento →</button>}</div>}
       <div className="panel-footer">¿Tienes una idea para compartir? <span>¡Nos vemos en el próximo encuentro!</span></div>
     </aside></div>
   </section>
@@ -211,8 +213,8 @@ function AdminDashboard({ user, refreshKey, onNew, onEdit }: CalendarProps) {
     void (async () => {
       if (!supabase || !user) { setLoading(false); return }
       const [eventsResult, seriesResult] = await Promise.all([
-        supabase.from('events').select('id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day').eq('repeat_weekly', false).order('starts_at', { ascending: true }),
-        supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,until_date,created_by,created_at,updated_at').order('starts_on', { ascending: true }),
+        supabase.from('events').select('id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day,day_period').eq('repeat_weekly', false).order('starts_at', { ascending: true }),
+        supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,day_period,until_date,created_by,created_at,updated_at').order('starts_on', { ascending: true }),
       ])
       if (active) {
         const entries = [...(eventsResult.data ?? []) as CalendarEvent[], ...((seriesResult.data ?? []) as EventSeries[]).map(seriesAsEvent)]
@@ -223,7 +225,7 @@ function AdminDashboard({ user, refreshKey, onNew, onEdit }: CalendarProps) {
     return () => { active = false }
   }, [user, refreshKey])
   if (!user) return <main className="admin-page"><h1>Área de administración</h1><p>Inicia sesión con una cuenta admin para gestionar el calendario.</p></main>
-  return <main className="admin-page"><div className="admin-title"><div><span className="section-kicker">GESTIÓN DEL SITIO</span><h1>Dashboard</h1><p>Administra únicamente los eventos del calendario.</p></div><button className="primary-button" onClick={() => onNew(today)}><Plus size={18} /> Crear evento</button></div><section className="admin-panel"><div className="admin-panel-head"><h2>Eventos</h2><span>{events.length} en total</span></div>{loading ? <p>Cargando…</p> : events.length ? <div className="admin-event-list">{events.map((event) => <article key={event.id}><div><strong>{event.title}</strong><span>{madridDate(event.starts_at).setLocale('es').toFormat(event.all_day ? 'd LLL yyyy' : 'd LLL yyyy · HH:mm')} · {event.images.length} imágenes · {event.recurrence_frequency ? `${event.recurrence_frequency === 'weekly' ? 'Cada semana' : 'Cada año'} · ` : ''}{eventCategoryLabels[event.category]}</span></div><div className="admin-event-actions">{!event.is_series_master && <Link to={`/eventos/${event.id}`}>Ver</Link>}<button onClick={() => onEdit(event)}>{event.is_series_master ? 'Editar serie' : 'Editar'}</button></div></article>)}</div> : <p>Aún no hay eventos. Crea el primero para publicarlo en el calendario.</p>}</section></main>
+  return <main className="admin-page"><div className="admin-title"><div><span className="section-kicker">GESTIÓN DEL SITIO</span><h1>Dashboard</h1><p>Administra únicamente los eventos del calendario.</p></div><button className="primary-button" onClick={() => onNew(today)}><Plus size={18} /> Crear evento</button></div><section className="admin-panel"><div className="admin-panel-head"><h2>Eventos</h2><span>{events.length} en total</span></div>{loading ? <p>Cargando…</p> : events.length ? <div className="admin-event-list">{events.map((event) => <article key={event.id}><div><strong>{event.title}</strong><span>{madridDate(event.starts_at).setLocale('es').toFormat(event.all_day ? 'd LLL yyyy' : 'd LLL yyyy · HH:mm')}{event.day_period ? ` · ${dayPeriodLabels[event.day_period]}` : ''} · {event.images.length} imágenes · {event.recurrence_frequency ? `${event.recurrence_frequency === 'weekly' ? 'Cada semana' : 'Cada año'} · ` : ''}{eventCategoryLabels[event.category]}</span></div><div className="admin-event-actions">{!event.is_series_master && <Link to={`/eventos/${event.id}`}>Ver</Link>}<button onClick={() => onEdit(event)}>{event.is_series_master ? 'Editar serie' : 'Editar'}</button></div></article>)}</div> : <p>Aún no hay eventos. Crea el primero para publicarlo en el calendario.</p>}</section></main>
 }
 
 function EventDetailPage({ user, refreshKey, onEdit }: Pick<CalendarProps, 'user' | 'refreshKey' | 'onEdit'>) {
@@ -242,7 +244,7 @@ function EventDetailPage({ user, refreshKey, onEdit }: Pick<CalendarProps, 'user
       if (recurringMatch) {
         const occurrenceDate = recurringMatch[2]
         const [seriesResult, occurrenceResult] = await Promise.all([
-          supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,until_date,created_by,created_at,updated_at').eq('id', recurringMatch[1]).maybeSingle(),
+          supabase.from('event_series').select('id,title,description,location,images,category,frequency,starts_on,local_start_time,local_end_time,all_day,day_period,until_date,created_by,created_at,updated_at').eq('id', recurringMatch[1]).maybeSingle(),
           supabase.from('event_occurrences').select('series_id,occurrence_date,cancelled,overrides').eq('series_id', recurringMatch[1]).eq('occurrence_date', occurrenceDate).maybeSingle(),
         ])
         loadError = Boolean(seriesResult.error || occurrenceResult.error)
@@ -255,7 +257,7 @@ function EventDetailPage({ user, refreshKey, onEdit }: Pick<CalendarProps, 'user
           loadedEvent = expandEventSeries([seriesResult.data as EventSeries], rangeStart, rangeEnd, occurrenceResult.data ? [occurrenceResult.data as EventOccurrence] : []).find((item) => item.occurrence_date === occurrenceDate) ?? null
         }
       } else {
-        const result = await supabase.from('events').select('id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day').eq('id', id).maybeSingle()
+        const result = await supabase.from('events').select('id,title,description,location,starts_at,ends_at,created_at,created_by,images,category,all_day,day_period').eq('id', id).maybeSingle()
         loadedEvent = result.data as CalendarEvent | null
         loadError = Boolean(result.error)
       }
@@ -278,7 +280,7 @@ function EventDetailPage({ user, refreshKey, onEdit }: Pick<CalendarProps, 'user
     <div className="detail-grid"><article className="detail-main">
       {event.images.length > 0 && <div className="event-gallery" aria-label="Imágenes del evento">{event.images.map((path, index) => <img key={path} src={path} alt={`${event.title} — imagen ${index + 1}`} loading={index ? 'lazy' : 'eager'} />)}</div>}
       <h2>Sobre este encuentro</h2><p className="detail-description">{event.description || 'Pronto compartiremos más información sobre este encuentro.'}</p>
-    </article><aside className="detail-facts"><h2>Información</h2><div><CalendarDays size={20} /><span><strong>Fecha</strong>{start.toFormat('cccc d LLLL yyyy')}{event.all_day ? '' : !start.hasSame(end, 'day') && ` – ${end.toFormat('cccc d LLLL yyyy')}`}</span></div>{!event.all_day && <div><Clock3 size={20} /><span><strong>Horario</strong>{start.toFormat('HH:mm')} – {end.toFormat('HH:mm')}<small>Hora de Valencia</small></span></div>}{event.location && <div><MapPin size={20} /><span><strong>Lugar</strong>{event.location}</span></div>}</aside></div>
+    </article><aside className="detail-facts"><h2>Información</h2><div><CalendarDays size={20} /><span><strong>Fecha</strong>{start.toFormat('cccc d LLLL yyyy')}{event.all_day ? '' : !start.hasSame(end, 'day') && ` – ${end.toFormat('cccc d LLLL yyyy')}`}</span></div>{event.day_period ? <div><Clock3 size={20} /><span><strong>Franja</strong>{dayPeriodLabels[event.day_period]}</span></div> : !event.all_day && <div><Clock3 size={20} /><span><strong>Horario</strong>{start.toFormat('HH:mm')} – {end.toFormat('HH:mm')}<small>Hora de Valencia</small></span></div>}{event.location && <div><MapPin size={20} /><span><strong>Lugar</strong>{event.location}</span></div>}</aside></div>
   </main>
 }
 
@@ -360,7 +362,7 @@ function App() {
         if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) { setFormError(`La imagen ${path} no está disponible en el sitio.`); setSaving(false); return }
       } catch { setFormError(`No se pudo comprobar la imagen ${path}.`); setSaving(false); return }
     }
-    const payload = { title: form.title.trim(), description: form.description.trim() || null, location: form.location.trim() || null, starts_at: range.starts_at, ends_at: range.ends_at, images, category: form.category, all_day: form.allDay }
+    const payload = { title: form.title.trim(), description: form.description.trim() || null, location: form.location.trim() || null, starts_at: range.starts_at, ends_at: range.ends_at, images, category: form.category, all_day: form.allDay, day_period: form.allDay ? form.dayPeriod : null }
     const startLocal = DateTime.fromISO(form.startsAt, { zone: EVENT_ZONE })
     const endLocal = DateTime.fromISO(form.endsAt, { zone: EVENT_ZONE })
     let destinationId = ''
@@ -380,7 +382,7 @@ function App() {
     } else if (form.recurrence !== 'none') {
       const seriesPayload = {
         title: payload.title, description: payload.description, location: payload.location, images: payload.images,
-        category: payload.category, frequency: form.recurrence, starts_on: startLocal.toFormat('yyyy-MM-dd'),
+        category: payload.category, frequency: form.recurrence, starts_on: startLocal.toFormat('yyyy-MM-dd'), day_period: payload.day_period,
         local_start_time: form.allDay ? null : startLocal.toFormat('HH:mm:ss'),
         local_end_time: form.allDay ? null : endLocal.toFormat('HH:mm:ss'), all_day: form.allDay,
         until_date: form.recurrenceUntil || null,
@@ -449,8 +451,9 @@ function App() {
             if (event.target.checked) return { ...previous, allDay: true, startsAt: previous.startsAt.slice(0, 10), endsAt: previous.endsAt.slice(0, 10) }
             const startDate = previous.startsAt.slice(0, 10)
             const endDate = previous.endsAt.slice(0, 10)
-            return { ...previous, allDay: false, startsAt: previous.startsAt.includes('T') ? previous.startsAt : `${startDate}T18:00`, endsAt: previous.endsAt.includes('T') ? previous.endsAt : `${endDate}T20:00` }
-          })} /><span>Todo el día</span></label>
+            return { ...previous, allDay: false, dayPeriod: null, startsAt: previous.startsAt.includes('T') ? previous.startsAt : `${startDate}T18:00`, endsAt: previous.endsAt.includes('T') ? previous.endsAt : `${endDate}T20:00` }
+          })} /><span>Sin hora exacta</span></label>
+          {form.allDay && <label>Franja del día<select value={form.dayPeriod ?? ''} onChange={(event) => setForm({ ...form, dayPeriod: event.target.value ? event.target.value as DayPeriod : null })}><option value="">Todo el día</option>{dayPeriods.map((period) => <option key={period} value={period}>{dayPeriodLabels[period]}</option>)}</select></label>}
           <div className="form-pair"><label>Inicio<input type={form.allDay ? 'date' : 'datetime-local'} required value={form.startsAt} onChange={(event) => setForm({ ...form, startsAt: event.target.value })} /></label><label>Fin<input type={form.allDay ? 'date' : 'datetime-local'} required value={form.endsAt} onChange={(event) => setForm({ ...form, endsAt: event.target.value })} /></label></div>
           {!form.allDay && <p className="timezone-note">Horario de Valencia</p>}
           {editingEvent?.series_id && !editingEvent.is_series_master && <fieldset className="edit-scope"><legend>Aplicar cambios</legend><label><input type="radio" name="edit-scope" checked={editScope === 'occurrence'} onChange={() => {

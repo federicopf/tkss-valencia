@@ -5,6 +5,15 @@ export const EVENT_ZONE = 'Europe/Madrid'
 export const eventCategories = ['ensayos', 'novenas', 'pasacalles', 'viajes', 'presentaciones', 'cumpleanos'] as const
 export type EventCategory = typeof eventCategories[number]
 export type RecurrenceFrequency = 'weekly' | 'yearly'
+export const dayPeriods = ['morning', 'afternoon', 'evening', 'afternoon_evening'] as const
+export type DayPeriod = typeof dayPeriods[number]
+
+export const dayPeriodLabels: Record<DayPeriod, string> = {
+  morning: 'Por la mañana',
+  afternoon: 'Por la tarde',
+  evening: 'Por la noche',
+  afternoon_evening: 'Por la tarde y noche',
+}
 
 export const eventCategoryLabels: Record<EventCategory, string> = {
   ensayos: 'Ensayos',
@@ -27,6 +36,7 @@ export type CalendarEvent = {
   images: string[]
   category: EventCategory
   all_day: boolean
+  day_period?: DayPeriod | null
   series_id?: string
   occurrence_date?: string
   recurrence_frequency?: RecurrenceFrequency
@@ -48,6 +58,7 @@ export type EventSeries = {
   local_start_time: string | null
   local_end_time: string | null
   all_day: boolean
+  day_period?: DayPeriod | null
   until_date: string | null
   created_by: string | null
   created_at: string
@@ -58,10 +69,10 @@ export type EventOccurrence = {
   series_id: string
   occurrence_date: string
   cancelled: boolean
-  overrides: Partial<Pick<CalendarEvent, 'title' | 'description' | 'location' | 'images' | 'category' | 'starts_at' | 'ends_at' | 'all_day'>>
+  overrides: Partial<Pick<CalendarEvent, 'title' | 'description' | 'location' | 'images' | 'category' | 'starts_at' | 'ends_at' | 'all_day' | 'day_period'>>
 }
 
-export type EventDraft = Pick<CalendarEvent, 'title' | 'description' | 'location' | 'images' | 'category' | 'all_day'> & {
+export type EventDraft = Pick<CalendarEvent, 'title' | 'description' | 'location' | 'images' | 'category' | 'all_day' | 'day_period'> & {
   starts_at: string
   ends_at: string
 }
@@ -141,6 +152,7 @@ export function seriesAsEvent(series: EventSeries): CalendarEvent {
     images: series.images,
     category: series.category,
     all_day: series.all_day,
+    day_period: series.day_period ?? null,
     series_id: series.id,
     occurrence_date: series.starts_on,
     recurrence_frequency: series.frequency,
