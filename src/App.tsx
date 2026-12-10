@@ -60,6 +60,13 @@ function eventFormRange(form: EventForm): { starts_at: string; ends_at: string }
   return starts_at && ends_at && ends_at > starts_at ? { starts_at, ends_at } : null
 }
 
+function excludeEnsayoOnNovenaDays(events: CalendarEvent[]): CalendarEvent[] {
+  const novenaDays = new Set(events.filter((event) => event.category === 'novenas').flatMap(eventDays))
+  return events.filter((event) => event.category !== 'ensayos'
+    || event.recurrence_frequency !== 'weekly'
+    || !eventDays(event).some((date) => novenaDays.has(date)))
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
@@ -143,7 +150,8 @@ function CalendarSection({ user, refreshKey, onNew, onEdit, home = false }: Cale
     if (singleResult.error || seriesResult.error || exceptionResult.error) setLoadError('No se pudieron cargar los eventos. Inténtalo de nuevo.')
     else {
       const recurring = expandEventSeries(seriesResult.data as EventSeries[], rangeStart, rangeEnd, exceptionResult.data as EventOccurrence[])
-      setEvents([...(singleResult.data ?? []) as CalendarEvent[], ...recurring].sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
+      const visibleEvents = excludeEnsayoOnNovenaDays([...(singleResult.data ?? []) as CalendarEvent[], ...recurring])
+      setEvents(visibleEvents.sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
     }
     setLoading(false)
   }, [month])
