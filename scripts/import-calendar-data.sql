@@ -1,7 +1,11 @@
 -- The dates came without years; birthdays begin in 2026 so this year's
 -- already-passed dates remain visible in the historical calendar.
+do $import_calendar$
+begin
+
 insert into public.event_series (title, category, frequency, starts_on, all_day)
-values
+select v.title, v.category, v.frequency, v.starts_on::date, v.all_day
+from (values
   ('Cumpleaños — Kevin (Bloque Mixto)', 'cumpleanos', 'yearly', '2026-01-08', true),
   ('Cumpleaños — Aurora (Bloque Mixto)', 'cumpleanos', 'yearly', '2026-01-12', true),
   ('Cumpleaños — Rodrigo (Bloque Mixto)', 'cumpleanos', 'yearly', '2026-01-19', true),
@@ -83,19 +87,36 @@ values
   ('Cumpleaños — Gustavo (Machus)', 'cumpleanos', 'yearly', '2026-04-11', true),
   ('Cumpleaños — Maycol (Machus)', 'cumpleanos', 'yearly', '2026-06-13', true),
   ('Cumpleaños — Danni (Machus)', 'cumpleanos', 'yearly', '2026-08-22', true),
-  ('Cumpleaños — Charlie (Machus)', 'cumpleanos', 'yearly', '2026-09-23', true);
+  ('Cumpleaños — Charlie (Machus)', 'cumpleanos', 'yearly', '2026-09-23', true)
+) as v(title, category, frequency, starts_on, all_day)
+where not exists (
+  select 1
+  from public.event_series existing
+  where existing.title = v.title
+    and existing.frequency = v.frequency
+    and existing.starts_on = v.starts_on::date
+);
 
 -- Upcoming events use the current season (December 2026 through March 2027).
 -- Approximate periods from the message are retained as descriptions, not exact times.
 insert into public.events (title, description, starts_at, ends_at, category, all_day)
-values
+select v.title, v.description, v.starts_at, v.ends_at, v.category, v.all_day
+from (values
   ('Rosafira — Russafa', null, timestamp '2026-12-12 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
   ('Hispanos — Massanassa', null, timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-14 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
   ('Tarragona', 'Por la mañana.', timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'viajes', true),
   ('Valencia — Estación del Norte', 'Por la tarde y noche.', timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
   ('Elección de Ñustas y kermés', 'Cada rol cocinará un plato de comida.', timestamp '2027-01-23 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-01-24 00:00:00' at time zone 'Europe/Madrid', 'novenas', true),
   ('Carnaval de Russafa — Valencia', null, timestamp '2027-02-20 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-02-21 00:00:00' at time zone 'Europe/Madrid', 'pasacalles', true),
-  ('Londres', null, timestamp '2027-03-14 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-03-15 00:00:00' at time zone 'Europe/Madrid', 'viajes', true);
+  ('Londres', null, timestamp '2027-03-14 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-03-15 00:00:00' at time zone 'Europe/Madrid', 'viajes', true)
+) as v(title, description, starts_at, ends_at, category, all_day)
+where not exists (
+  select 1
+  from public.events existing
+  where existing.title = v.title
+    and existing.starts_at = v.starts_at
+    and existing.category = v.category
+);
 
 -- The Urkupiña novenas coincide with the already-imported fraternity dates.
 update public.events
@@ -113,3 +134,6 @@ update public.events
 set description = coalesce(description, 'Novena de Urkupiña')
 where category = 'novenas'
   and starts_at = timestamp '2027-03-05 00:00:00' at time zone 'Europe/Madrid';
+
+end
+$import_calendar$;
