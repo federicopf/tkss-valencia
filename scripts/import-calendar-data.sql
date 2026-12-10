@@ -99,17 +99,17 @@ where not exists (
 
 -- Upcoming events use the current season (December 2026 through March 2027).
 -- Approximate periods from the message are retained as descriptions, not exact times.
-insert into public.events (title, description, starts_at, ends_at, category, all_day)
-select v.title, v.description, v.starts_at, v.ends_at, v.category, v.all_day
+insert into public.events (title, description, starts_at, ends_at, category, all_day, day_period)
+select v.title, v.description, v.starts_at, v.ends_at, v.category, v.all_day, v.day_period
 from (values
-  ('Rosafira — Russafa', null, timestamp '2026-12-12 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
-  ('Hispanos — Massanassa', null, timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-14 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
-  ('Tarragona', 'Horario aproximado: por la mañana.', timestamp '2026-12-19 10:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-19 14:00:00' at time zone 'Europe/Madrid', 'viajes', false),
-  ('Valencia — Estación del Norte', 'Horario aproximado: por la tarde y noche.', timestamp '2026-12-19 18:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-19 23:00:00' at time zone 'Europe/Madrid', 'presentaciones', false),
-  ('Elección de Ñustas y kermés', 'Cada rol cocinará un plato de comida.', timestamp '2027-01-23 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-01-24 00:00:00' at time zone 'Europe/Madrid', 'novenas', true),
-  ('Carnaval de Russafa — Valencia', null, timestamp '2027-02-20 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-02-21 00:00:00' at time zone 'Europe/Madrid', 'pasacalles', true),
-  ('Londres', null, timestamp '2027-03-14 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-03-15 00:00:00' at time zone 'Europe/Madrid', 'viajes', true)
-) as v(title, description, starts_at, ends_at, category, all_day)
+  ('Rosafira — Russafa', null, timestamp '2026-12-12 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true, null),
+  ('Hispanos — Massanassa', null, timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-14 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true, null),
+  ('Tarragona', null, timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'viajes', true, 'morning'),
+  ('Valencia — Estación del Norte', null, timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true, 'afternoon_evening'),
+  ('Elección de Ñustas y kermés', 'Cada rol cocinará un plato de comida.', timestamp '2027-01-23 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-01-24 00:00:00' at time zone 'Europe/Madrid', 'novenas', true, null),
+  ('Carnaval de Russafa — Valencia', null, timestamp '2027-02-20 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-02-21 00:00:00' at time zone 'Europe/Madrid', 'pasacalles', true, null),
+  ('Londres', null, timestamp '2027-03-14 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-03-15 00:00:00' at time zone 'Europe/Madrid', 'viajes', true, null)
+) as v(title, description, starts_at, ends_at, category, all_day, day_period)
 where not exists (
   select 1
   from public.events existing
