@@ -104,8 +104,8 @@ select v.title, v.description, v.starts_at, v.ends_at, v.category, v.all_day
 from (values
   ('Rosafira — Russafa', null, timestamp '2026-12-12 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
   ('Hispanos — Massanassa', null, timestamp '2026-12-13 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-14 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
-  ('Tarragona', 'Por la mañana.', timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'viajes', true),
-  ('Valencia — Estación del Norte', 'Por la tarde y noche.', timestamp '2026-12-19 00:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-20 00:00:00' at time zone 'Europe/Madrid', 'presentaciones', true),
+  ('Tarragona', 'Horario aproximado: por la mañana.', timestamp '2026-12-19 10:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-19 14:00:00' at time zone 'Europe/Madrid', 'viajes', false),
+  ('Valencia — Estación del Norte', 'Horario aproximado: por la tarde y noche.', timestamp '2026-12-19 18:00:00' at time zone 'Europe/Madrid', timestamp '2026-12-19 23:00:00' at time zone 'Europe/Madrid', 'presentaciones', false),
   ('Elección de Ñustas y kermés', 'Cada rol cocinará un plato de comida.', timestamp '2027-01-23 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-01-24 00:00:00' at time zone 'Europe/Madrid', 'novenas', true),
   ('Carnaval de Russafa — Valencia', null, timestamp '2027-02-20 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-02-21 00:00:00' at time zone 'Europe/Madrid', 'pasacalles', true),
   ('Londres', null, timestamp '2027-03-14 00:00:00' at time zone 'Europe/Madrid', timestamp '2027-03-15 00:00:00' at time zone 'Europe/Madrid', 'viajes', true)

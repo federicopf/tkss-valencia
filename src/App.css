@@ -227,6 +227,8 @@
   .day-events { display: none; }
   .mobile-dot { display: block; position: absolute; bottom: 9px; width: 5px; height: 5px; border-radius: 50%; background: #111; }
   .day-panel { min-height: 300px; }
+  .event-content > .category-label { display: block; width: fit-content; margin-bottom: 8px; }
+  .event-content > .category-label + .edit-link { margin-top: 0; padding: 5px 0; }
   .about-section { padding: 65px 5%; }
   .about-row { display: block; }
   .about-row p { margin-top: 25px; }
